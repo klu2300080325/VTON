@@ -1,0 +1,90 @@
+!apt-get update -qq
+!apt-get install -y -qq libsm6 libxrender1 libxext6 unzip
+
+!pip install --upgrade pip
+!pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+!pip install opencv-python pillow tqdm matplotlib scipy easydict
+!mkdir -p /content/archive
+!unzip -q /content/archive.zip -d /content/archive || unzip -q /mnt/data/archive.zip -d /content/archive !mkdir -p /content/data/test_person
+!mkdir -p /content/data/test_cloth
+!mkdir -p /content/results
+from google.colab import files
+uploaded = files.upload()
+
+# Automatically use the first uploaded image as person
+import shutil, os
+if uploaded:
+    fname = list(uploaded.keys())[0]
+    shutil.copy("/content/" + fname, "/content/data/test_person/person.jpg")
+    print("✔ Person image saved as /content/data/test_person/person.jpg")
+else:
+    print("❌ No image uploaded!")
+import glob, shutil
+
+saree_candidates = []
+for ext in [".jpg",".png","*.jpeg"]:
+    saree_candidates += glob.glob("/content/archive//*" + ext, recursive=True)
+
+# Choose first saree-like image
+saree = None
+for s in saree_candidates:
+    if any(x in s.lower() for x in ["banarasi","ikat","pichwai","bandhani","saree","cloth","fabric"]):
+        saree = s
+        break
+
+if not saree and saree_candidates:
+    saree = saree_candidates[0]
+
+if saree:
+    shutil.copy(saree, "/content/data/test_cloth/saree.jpg")
+    print("✔ Saree image detected & saved:", saree)
+else:
+    print("❌ No saree image found in archive.")
+from google.colab import files
+uploaded = files.upload()
+from google.colab import files
+uploaded = files.upload()
+import shutil
+person_file = "cv1.jpg"  # Assuming this is your person image based on previous uploads
+saree_file  = "Screenshot 2025-09-24 104923.png" # Assuming this is your saree image based on previous uploads
+
+shutil.copy("/content/" + person_file, "/content/data/test_person/person.jpg")
+shutil.copy("/content/" + saree_file, "/content/data/test_cloth/saree.jpg")
+
+print("✔ Person and Saree images copied successfully!")
+from PIL import Image, ImageOps
+import numpy as np
+import os
+
+person = "/content/data/test_person/person.jpg"
+cloth = "/content/data/test_cloth/saree.jpg"
+output = "/content/results/result_overlay.png"
+
+if not (os.path.exists(person) and os.path.exists(cloth)):
+    print("❌ Missing person or saree image!")
+else:
+    p = Image.open(person).convert("RGBA")
+    c = Image.open(cloth).convert("RGBA")
+
+    pw, ph = p.size
+    cw, ch = c.size
+
+    scale = ph / ch * 0.7
+    cw2, ch2 = int(cw*scale), int(ch*scale)
+    c = c.resize((cw2, ch2), Image.LANCZOS)
+
+    left = (pw - cw2) // 2
+    top = int(ph * 0.25)
+
+    mask = ImageOps.grayscale(c)
+    mask = (np.array(mask) < 250).astype("uint8") * 255
+    mask = Image.fromarray(mask).convert("L")
+
+    final = Image.new("RGBA", p.size)
+    final.paste(p, (0,0))
+    final.paste(c, (left, top), mask)
+
+    final.save(output)
+    print("✔ Output saved to:", output)
+ from IPython.display import Image, display
+display(Image(filename="/content/results/result_overlay.png"))
